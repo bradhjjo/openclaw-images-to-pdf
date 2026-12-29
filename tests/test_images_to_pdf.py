@@ -183,19 +183,41 @@ def test_main_auto_generates_output_when_missing(tmp_path: Path) -> None:
     assert (tmp_path / "receipt-01.pdf").exists()
 
 
+def test_main_auto_names_pdf_from_first_naturally_sorted_input(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    page10 = create_image(tmp_path / "page-10.jpg")
+    page2 = create_image(tmp_path / "page-2.jpg")
+    output = tmp_path / "page-2.pdf"
+
+    code = main([str(page10), str(page2), "--sort", "natural"])
+
+    assert code == 0
+    assert not (tmp_path / "page-10.pdf").exists()
+    assert len(PdfReader(str(output)).pages) == 2
+    assert capsys.readouterr().out.splitlines() == [
+        f"Output: {output}",
+        "Processed: 2",
+        "Skipped: 0",
+    ]
+
+
 def test_main_skip_invalid_reports_summary(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     good = create_image(tmp_path / "good.jpg")
     bad = tmp_path / "broken.jpg"
     bad.write_bytes(b"not-a-real-image")
+    last = create_image(tmp_path / "last.jpg")
     output = tmp_path / "merged.pdf"
 
-    code = main([str(good), str(bad), "--output", str(output), "--skip-invalid"])
+    code = main([str(good), str(bad), str(last), "--output", str(output), "--skip-invalid"])
 
     assert code == 0
-    out = capsys.readouterr().out
-    assert "Processed: 1" in out
-    assert "Skipped: 1" in out
-    assert str(output) in out
+    assert len(PdfReader(str(output)).pages) == 2
+    assert capsys.readouterr().out.splitlines() == [
+        f"Output: {output}",
+        "Processed: 2",
+        "Skipped: 1",
+    ]
 
 
 def test_main_requires_at_least_one_input(tmp_path: Path) -> None:
